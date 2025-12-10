@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: settlex_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: toor
+      MYSQL_DATABASE: settlex
+      MYSQL_USER: settlex
+      MYSQL_PASSWORD: settlex
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./internal/database/migration:/docker-entrypoint-initdb.d
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-usettlex", "-psettlex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - settlex_network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: settlex_app
+    ports:
+      - "8080:8080"
+    environment:
+      - APP_ENV=production
+      - CONFIG_PATH=config/config.toml
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - settlex_network
+    volumes:
+      - ./config:/root/config
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+
+networks:
+  settlex_network:
+    driver: bridge
+
